@@ -122,3 +122,31 @@ class $modify(DynamicDeafenLayer, PlayLayer) {
     void onQuit() { stopRun(); PlayLayer::onQuit(); }
     void togglePracticeMode(bool practice) { stopRun(); PlayLayer::togglePracticeMode(practice); m_fields->pending = true; }
 };
+
+#include <Geode/modify/PauseLayer.hpp>
+#include <Geode/ui/GeodeUI.hpp>
+#include <Geode/binding/CCMenuItemSpriteExtra.hpp>
+
+class $modify(DynamicDeafenPause, PauseLayer) {
+    void onDynamicDeafenSettings(CCObject*) {
+        geode::openSettingsPopup(Mod::get());
+    }
+    void customSetup() {
+        PauseLayer::customSetup();
+        if (this->getChildByID("dynamic-deafen-pause-menu"_spr)) return;
+        auto logo = geode::createModLogo(Mod::get());
+        if (!logo) return;
+        auto size = logo->getContentSize();
+        if (size.width <= 0 || size.height <= 0) return;
+        logo->setScale(32.f / (size.width > size.height ? size.width : size.height));
+        auto button = CCMenuItemSpriteExtra::create(logo, this, menu_selector(DynamicDeafenPause::onDynamicDeafenSettings));
+        button->setID("dynamic-deafen-settings-button"_spr);
+        auto menu = CCMenu::create();
+        menu->setID("dynamic-deafen-pause-menu"_spr);
+        auto win = CCDirector::sharedDirector()->getWinSize();
+        menu->setPosition({win.width - 25.f, 25.f});
+        button->setPosition({0.f, 0.f});
+        menu->addChild(button);
+        this->addChild(menu, 100);
+    }
+};
