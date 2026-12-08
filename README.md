@@ -1,14 +1,56 @@
 # Dynamic AutoDeafen
-Cible : Windows x64, Geometry Dash 2.2091, Geode 6.1.0. Projet source non compilé.
 
-## Compilation sans installer Visual Studio
-Créer un dépôt GitHub vide, y déposer tous les fichiers (y compris `.github/workflows/build.yml`), puis ouvrir Actions > Build Dynamic AutoDeafen > Run workflow si nécessaire. Après un build réussi, télécharger l'artifact DynamicAutoDeafen-Windows, extraire le .geode et le placer dans le dossier `geode/mods` du jeu fermé. Relancer GD.
+Automatically deafens you on Discord after reaching a configurable percentage in Geometry Dash, then undeafens you when you die, finish, restart or leave the level.
 
-## Compilation locale
-Installer les outils C++ de Visual Studio, CMake et Geode CLI selon https://docs.geode-sdk.org/getting-started/ ; installer le SDK 6.1.0, ouvrir un terminal dans le projet et lancer `geode build`. Le .geode est dans le dossier build si la compilation réussit.
+Unlike traditional AutoDeafen mods, Dynamic AutoDeafen can calculate the deafen threshold relative to your StartPos, making it especially useful for practicing difficult levels.
 
-## Configuration
-Discord bureau > Paramètres utilisateur > Raccourcis clavier > Activer/désactiver la surdité (Toggle Deafen) > Ctrl+Shift+F10. Dans Geode, activer le mod (désactivé par défaut), régler Normal Deafen (70%) et StartPos Offset (10%). Les modificateurs et F1-F12 sont personnalisables. Désactiver les autres mods AutoDeafen. Commencer avec Discord non deafened ; ne pas changer manuellement son état pendant un run. Le mod simule un raccourci et ne lit pas l'état Discord, il ne peut donc pas garantir la synchronisation si Discord ignore un raccourci, si un mod tiers intervient ou si le jeu plante. Un seuil >100 ne déclenche rien. Le mode platformer est exclu. Practice est désactivé par défaut. Les paramètres sont globaux.
+Configure the mod directly from its icon in the pause menu. Disabled by default.
 
-## Validation
-La logique de seuil peut être testée avec un compilateur C++ standard (voir tests.cpp). Les hooks Geode, la précision du premier échantillon, StartPos Switcher et Discord doivent être testés dans le jeu. Aucun binaire Geode n'est fourni.
+### Features
+
+- Automatic StartPos detection and relative deafen thresholds.
+- Separate percentage settings for normal runs and StartPos runs.
+- Automatic undeafen when an attempt ends.
+- Quick access to settings through a circular pause menu button.
+- Customizable Discord keybind, including Pause/Break options.
+- Optional Practice Mode support.
+- Keyboard input handled by a low-priority worker thread to avoid blocking gameplay.
+
+### How it works
+
+Set **Normal Deafen %** to 70% and **StartPos Offset %** to 10%, for example:
+
+| Starting percentage | Deafen at |
+| --- | --- |
+| 0% | 70% |
+| 20% | 30% |
+| 50% | 60% |
+| 85% | 95% |
+
+The threshold is recalculated automatically for each attempt. If it exceeds 100%, no deafen is triggered.
+
+### Setup
+
+1. Open Discord's User Settings > Keybinds and configure a **Toggle Deafen** shortcut.
+2. Open Dynamic AutoDeafen's settings in Geode or through the pause menu.
+3. Enable the mod and select the same physical key or key combination.
+4. Configure your normal and StartPos percentages.
+
+Start your runs with Discord undeafened. Disable other AutoDeafen mods to prevent conflicts.
+
+**Tip:** To disable Discord's deafen sound, look for the Deafen sound option in Discord's notification or sound settings.
+
+### Before reporting an issue
+
+- Make sure you are using the latest version of the mod.
+- Check that the mod is enabled and that your Discord keybind matches.
+- If you use Pause/Break, try the dedicated Pause/Break options.
+- Disable the hotkey test setting after troubleshooting.
+- Remember that the mod simulates a keyboard shortcut; it does not read Discord's actual deafen state.
+- The current build targets Windows x64, Geometry Dash 2.2091 and Geode 6.1.0. Platformer mode is not supported.
+
+Found a bug or have a suggestion? Feel free to open an [issue](https://github.com/Xorkox/Dynamic-Deafen/issues). Include your mod version, settings and relevant Geode logs when reporting a bug.
+
+### Installation
+
+Download the Windows build from [GitHub Actions](https://github.com/Xorkox/Dynamic-Deafen/actions), extract the artifact, place the `.geode` file in your Geometry Dash `geode/mods` folder, and restart the game.
