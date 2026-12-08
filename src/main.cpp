@@ -34,8 +34,8 @@ class $modify(DynamicDeafenLayer, PlayLayer) {
     void stopRun() {
         m_fields->run.stop(); m_fields->pending = false; releaseDeafen();
     }
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level,useReplay,dontCreateObjects)) return false;
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        if (!PlayLayer::init(level, dontCreateObjects)) return false;
         m_fields->pending = true;
         return true;
     }
