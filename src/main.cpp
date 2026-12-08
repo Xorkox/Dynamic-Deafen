@@ -8,12 +8,36 @@ using namespace geode::prelude;
 namespace {
 struct Hotkey {
     WORD key = 0;
-    bool ctrl = false, shift = false, alt = false, super = false; bool extended = false;
+    bool ctrl = false, shift = false, alt = false, super = false; bool extended = false; WORD scan = 0;
     static Hotkey current() {
         auto binds = Mod::get()->getSettingValue<std::vector<geode::Keybind>>("discord-hotkey");
         if (binds.empty()) return {};
         auto const& bind = binds.front();
         int code = static_cast<int>(bind.key);
+        // Geode uses US positional key labels. Preserve the physical key.
+        WORD scan = 0;
+        constexpr char rows[] = "QWERTYUIOPASDFGHJKLZXCVBNM";
+        constexpr WORD scans[] = {0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0x1e,0x1f,0x20,0x21,0x22,0x23,0x24,0x25,0x26,0x2c,0x2d,0x2e,0x2f,0x30,0x31,0x32};
+        for (size_t i = 0; i < sizeof(rows)-1; ++i) if (code == rows[i]) scan = scans[i];
+        if (code >= '1' && code <= '9') scan = static_cast<WORD>(code - '1' + 2);
+        if (code == '0') scan = 0x0b;
+        switch (bind.key) {
+            case cocos2d::KEY_Semicolon: scan = 0x27; code = VK_OEM_1; break;
+            case cocos2d::KEY_Apostrophe: scan = 0x28; code = VK_OEM_7; break;
+            case cocos2d::KEY_GraveAccent: scan = 0x29; code = VK_OEM_3; break;
+            case cocos2d::KEY_LeftBracket: scan = 0x1a; code = VK_OEM_4; break;
+            case cocos2d::KEY_RightBracket: scan = 0x1b; code = VK_OEM_6; break;
+            case cocos2d::KEY_Backslash: scan = 0x2b; code = VK_OEM_5; break;
+            case cocos2d::KEY_Slash: scan = 0x35; code = VK_OEM_2; break;
+            case cocos2d::KEY_OEMEqual: scan = 0x0d; code = VK_OEM_PLUS; break;
+            case cocos2d::KEY_World1: scan = 0x56; code = VK_OEM_102; break;
+            default: break;
+        }
+        if (code == VK_OEM_COMMA) scan = 0x33;
+        if (code == VK_OEM_PERIOD) scan = 0x34;
+        if (code == VK_OEM_MINUS) scan = 0x0c;
+        if (code == VK_OEM_PLUS) scan = 0x0d;
+
         bool extended = false;
         switch (bind.key) {
             case cocos2d::KEY_ArrowUp: code = VK_UP; break;
@@ -23,16 +47,17 @@ struct Hotkey {
             case cocos2d::KEY_NumEnter: code = VK_RETURN; extended = true; break;
             default: break;
         }
+        if (Mod::get()->getSettingValue<bool>("force-pause")) { code = VK_PAUSE; scan = 0; extended = false; }
         if (code <= 0 || code > 0xFE) return {};
         extended = extended || (code >= VK_PRIOR && code <= VK_DOWN) || code == VK_INSERT || code == VK_DELETE || code == VK_DIVIDE || code == VK_RCONTROL || code == VK_RMENU;
         auto mods = bind.modifiers.value;
-        return {static_cast<WORD>(code), bool(mods & geode::KeyboardModifier::Control), bool(mods & geode::KeyboardModifier::Shift), bool(mods & geode::KeyboardModifier::Alt), bool(mods & geode::KeyboardModifier::Super), extended};
+        return {static_cast<WORD>(code), bool(mods & geode::KeyboardModifier::Control), bool(mods & geode::KeyboardModifier::Shift), bool(mods & geode::KeyboardModifier::Alt), bool(mods & geode::KeyboardModifier::Super), extended, scan};
     }
     bool tap() const {
         if (!key) return false;
         std::vector<INPUT> events;
         std::vector<WORD> modifiers;
-        auto append = [&](WORD k, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = k; e.ki.dwFlags = (up ? KEYEVENTF_KEYUP : 0) | (((k == key && extended) || k == VK_LWIN || k == VK_RWIN) ? KEYEVENTF_EXTENDEDKEY : 0); events.push_back(e); };
+        auto append = [&](WORD k, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = k; e.ki.dwFlags = (up ? KEYEVENTF_KEYUP : 0) | (((k == key && extended) || k == VK_LWIN || k == VK_RWIN) ? KEYEVENTF_EXTENDEDKEY : 0); if (k == key && scan) { e.ki.wVk = 0; e.ki.wScan = scan; e.ki.dwFlags |= KEYEVENTF_SCANCODE; } events.push_back(e); };
         auto mod = [&](WORD k, bool enabled) { if (enabled && !(GetAsyncKeyState(k) & 0x8000)) { modifiers.push_back(k); append(k,false); } };
         mod(VK_CONTROL,ctrl); mod(VK_SHIFT,shift); mod(VK_MENU,alt); mod(VK_LWIN,super);
         append(key,false); append(key,true);
