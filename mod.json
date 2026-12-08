@@ -5,7 +5,7 @@
   },
   "id": "mattouj.dynamic-autodeafen",
   "name": "Dynamic AutoDeafen",
-  "version": "v1.2.0",
+  "version": "v1.2.1",
   "developer": "Mattouj",
   "description": "Automatically deafen Discord after a relative StartPos run or a fixed normal-run threshold.",
   "settings": {
@@ -17,16 +17,16 @@
     "normal": {
       "name": "Normal Deafen %",
       "type": "float",
-      "default": 70.0,
-      "min": 0.0,
-      "max": 100.0
+      "default": 70,
+      "min": 0,
+      "max": 100
     },
     "offset": {
       "name": "StartPos Offset %",
       "type": "float",
-      "default": 10.0,
-      "min": 0.0,
-      "max": 100.0
+      "default": 10,
+      "min": 0,
+      "max": 100
     },
     "practice": {
       "name": "Enable in Practice Mode",
@@ -44,6 +44,12 @@
       "type": "bool",
       "default": false,
       "description": "Only enable if your Discord shortcut uses the physical Pause/Break key and Geode misidentifies it."
+    },
+    "test-hotkey": {
+      "name": "Test hotkey on level entry",
+      "type": "bool",
+      "default": false,
+      "description": "Toggle Discord once on entering a level; disable after testing."
     }
   }
 }

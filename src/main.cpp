@@ -54,7 +54,7 @@ struct Hotkey {
         return {static_cast<WORD>(code), bool(mods & geode::KeyboardModifier::Control), bool(mods & geode::KeyboardModifier::Shift), bool(mods & geode::KeyboardModifier::Alt), bool(mods & geode::KeyboardModifier::Super), extended, scan};
     }
     bool tap() const {
-        if (!key) return false;
+        if (!key) { log::warn("Dynamic Deafen: no valid hotkey"); return false; }
         std::vector<INPUT> events;
         std::vector<WORD> modifiers;
         auto append = [&](WORD k, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = k; e.ki.dwFlags = (up ? KEYEVENTF_KEYUP : 0) | (((k == key && extended) || k == VK_LWIN || k == VK_RWIN) ? KEYEVENTF_EXTENDEDKEY : 0); if (k == key && scan) { e.ki.wVk = 0; e.ki.wScan = scan; e.ki.dwFlags |= KEYEVENTF_SCANCODE; } events.push_back(e); };
@@ -62,8 +62,10 @@ struct Hotkey {
         mod(VK_CONTROL,ctrl); mod(VK_SHIFT,shift); mod(VK_MENU,alt); mod(VK_LWIN,super);
         append(key,false); append(key,true);
         for (auto it=modifiers.rbegin();it!=modifiers.rend();++it) append(*it,true);
+        log::info("Dynamic Deafen: sending VK={} scan={} events={}",key,scan,events.size());
         auto sent = SendInput(static_cast<UINT>(events.size()),events.data(),sizeof(INPUT));
-        if (sent != events.size()) { log::warn("Discord hotkey injection incomplete: {} / {}",sent,events.size()); return false; }
+        if (sent != events.size()) { log::warn("Discord hotkey injection incomplete: {} / {}",sent,events.size()); log::warn("SendInput error: {}",GetLastError()); return false; }
+        log::info("Dynamic Deafen: SendInput accepted {} events",sent);
         return true;
     }
 };
@@ -79,6 +81,10 @@ class $modify(DynamicDeafenLayer, PlayLayer) {
     bool init(GJGameLevel* level, bool dontCreateObjects) {
         if (!PlayLayer::init(level,dontCreateObjects)) return false;
         m_fields->pending = true;
+        if (Mod::get()->getSettingValue<bool>("test-hotkey")) {
+            log::info("Dynamic Deafen: entry hotkey test");
+            Hotkey::current().tap();
+        }
         return true;
     }
     void resetLevel() {
@@ -92,6 +98,7 @@ class $modify(DynamicDeafenLayer, PlayLayer) {
         if (m_fields->pending && m_player1) {
             float start = getCurrentPercent();
             m_fields->run.begin(start, m_startPosObject != nullptr || (m_isPracticeMode && start > 0.01f), m->getSettingValue<double>("normal"), m->getSettingValue<double>("offset"));
+            log::info("Dynamic Deafen: start={} target={} enabled={} practice={} startpos={}", start, m_fields->run.target, m->getSettingValue<bool>("enabled"), m_isPracticeMode, m_startPosObject != nullptr);
             m_fields->pending = false;
         }
         PlayLayer::postUpdate(dt);
@@ -99,7 +106,9 @@ class $modify(DynamicDeafenLayer, PlayLayer) {
             releaseDeafen(); return;
         }
         if (m_player1 && !m_player1->m_isDead && !m_fields->owned && m_fields->run.reached(getCurrentPercent())) {
+            log::info("Dynamic Deafen: threshold reached at {}",getCurrentPercent());
             m_fields->key = Hotkey::current();
+            m_fields->run.stop();
             if (m_fields->key.tap()) { m_fields->owned = true; m_fields->run.stop(); }
         }
     }
