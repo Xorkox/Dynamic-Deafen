@@ -5,7 +5,7 @@
   },
   "id": "mattouj.dynamic-autodeafen",
   "name": "Dynamic AutoDeafen",
-  "version": "v1.2.1",
+  "version": "v1.2.2",
   "developer": "Mattouj",
   "description": "Automatically deafen Discord after a relative StartPos run or a fixed normal-run threshold.",
   "settings": {
@@ -43,13 +43,19 @@
       "name": "Force Pause / Break",
       "type": "bool",
       "default": false,
-      "description": "Only enable if your Discord shortcut uses the physical Pause/Break key and Geode misidentifies it."
+      "description": "Send standalone Pause directly (ignores the captured keybind)."
     },
     "test-hotkey": {
       "name": "Test hotkey on level entry",
       "type": "bool",
       "default": false,
       "description": "Toggle Discord once on entering a level; disable after testing."
+    },
+    "force-break": {
+      "name": "Force Ctrl+Break",
+      "type": "bool",
+      "default": false,
+      "description": "Send Windows Break (VK_CANCEL) directly instead of Pause or the captured keybind. Enable only if Discord uses Break."
     }
   }
 }

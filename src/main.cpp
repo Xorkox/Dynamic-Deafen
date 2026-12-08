@@ -10,6 +10,9 @@ struct Hotkey {
     WORD key = 0;
     bool ctrl = false, shift = false, alt = false, super = false; bool extended = false; WORD scan = 0;
     static Hotkey current() {
+        // Pause and Ctrl+Break are distinct Windows virtual keys. Explicit overrides bypass Geode capture.
+        if (Mod::get()->getSettingValue<bool>("force-break")) return {VK_CANCEL, false, false, false, false, true, 0};
+        if (Mod::get()->getSettingValue<bool>("force-pause")) return {VK_PAUSE, false, false, false, false, false, 0};
         auto binds = Mod::get()->getSettingValue<std::vector<geode::Keybind>>("discord-hotkey");
         if (binds.empty()) return {};
         auto const& bind = binds.front();
@@ -47,7 +50,6 @@ struct Hotkey {
             case cocos2d::KEY_NumEnter: code = VK_RETURN; extended = true; break;
             default: break;
         }
-        if (Mod::get()->getSettingValue<bool>("force-pause")) { code = VK_PAUSE; scan = 0; extended = false; }
         if (code <= 0 || code > 0xFE) return {};
         extended = extended || (code >= VK_PRIOR && code <= VK_DOWN) || code == VK_INSERT || code == VK_DELETE || code == VK_DIVIDE || code == VK_RCONTROL || code == VK_RMENU;
         auto mods = bind.modifiers.value;
@@ -57,7 +59,7 @@ struct Hotkey {
         if (!key) { log::warn("Dynamic Deafen: no valid hotkey"); return false; }
         std::vector<INPUT> events;
         std::vector<WORD> modifiers;
-        auto append = [&](WORD k, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = k; e.ki.dwFlags = (up ? KEYEVENTF_KEYUP : 0) | (((k == key && extended) || k == VK_LWIN || k == VK_RWIN) ? KEYEVENTF_EXTENDEDKEY : 0); if (k == key && scan) { e.ki.wVk = 0; e.ki.wScan = scan; e.ki.dwFlags |= KEYEVENTF_SCANCODE; } events.push_back(e); };
+        auto append = [&](WORD k, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = k; if (k == VK_PAUSE) e.ki.wScan = 0x45; if (k == VK_CANCEL) e.ki.wScan = 0x46; e.ki.dwFlags = (up ? KEYEVENTF_KEYUP : 0) | (((k == key && extended) || k == VK_LWIN || k == VK_RWIN) ? KEYEVENTF_EXTENDEDKEY : 0); if (k == key && scan) { e.ki.wVk = 0; e.ki.wScan = scan; e.ki.dwFlags |= KEYEVENTF_SCANCODE; } events.push_back(e); };
         auto mod = [&](WORD k, bool enabled) { if (enabled && !(GetAsyncKeyState(k) & 0x8000)) { modifiers.push_back(k); append(k,false); } };
         mod(VK_CONTROL,ctrl); mod(VK_SHIFT,shift); mod(VK_MENU,alt); mod(VK_LWIN,super);
         append(key,false); append(key,true);
