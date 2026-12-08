@@ -1,13 +1,43 @@
 {
- "geode":"6.1.0", "gd":{"win":"2.2091"}, "id":"mattouj.dynamic-autodeafen", "name":"Dynamic AutoDeafen", "version":"v1.0.0", "developer":"Mattouj", "description":"Automatically deafen Discord after a relative StartPos run or a fixed normal-run threshold.",
- "settings":{
- "enabled":{"name":"Enable AutoDeafen","type":"bool","default":false},
- "normal":{"name":"Normal Deafen %","type":"float","default":70.0,"min":0.0,"max":100.0},
- "offset":{"name":"StartPos Offset %","type":"float","default":10.0,"min":0.0,"max":100.0},
- "practice":{"name":"Enable in Practice Mode","type":"bool","default":false},
- "key":{"name":"Discord key (F1-F12)","type":"int","default":10,"min":1,"max":12},
- "ctrl":{"name":"Use Ctrl","type":"bool","default":true},
- "shift":{"name":"Use Shift","type":"bool","default":true},
- "alt":{"name":"Use Alt","type":"bool","default":false}
- }
+  "geode": "6.1.0",
+  "gd": {
+    "win": "2.2091"
+  },
+  "id": "mattouj.dynamic-autodeafen",
+  "name": "Dynamic AutoDeafen",
+  "version": "v1.1.0",
+  "developer": "Mattouj",
+  "description": "Automatically deafen Discord after a relative StartPos run or a fixed normal-run threshold.",
+  "settings": {
+    "enabled": {
+      "name": "Enable AutoDeafen",
+      "type": "bool",
+      "default": false
+    },
+    "normal": {
+      "name": "Normal Deafen %",
+      "type": "float",
+      "default": 70.0,
+      "min": 0.0,
+      "max": 100.0
+    },
+    "offset": {
+      "name": "StartPos Offset %",
+      "type": "float",
+      "default": 10.0,
+      "min": 0.0,
+      "max": 100.0
+    },
+    "practice": {
+      "name": "Enable in Practice Mode",
+      "type": "bool",
+      "default": false
+    },
+    "discord-hotkey": {
+      "name": "Discord Deafen Keybind",
+      "description": "Choose the same keyboard shortcut as Discord. Only the first binding is used; mouse and controller are not supported.",
+      "type": "keybind",
+      "default": "Ctrl+Shift+F10"
+    }
+  }
 }
