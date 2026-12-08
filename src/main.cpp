@@ -4,6 +4,10 @@
 #include <Windows.h>
 #include <Geode/utils/Keyboard.hpp>
 #include <vector>
+#include <thread>
+#include <mutex>
+#include <condition_variable>
+#include <deque>
 using namespace geode::prelude;
 namespace {
 struct Hotkey {
@@ -55,12 +59,11 @@ struct Hotkey {
         auto mods = bind.modifiers.value;
         return {static_cast<WORD>(code), bool(mods & geode::KeyboardModifier::Control), bool(mods & geode::KeyboardModifier::Shift), bool(mods & geode::KeyboardModifier::Alt), bool(mods & geode::KeyboardModifier::Super), extended, scan};
     }
-    bool tap() const {
+    bool tapNow(bool legacy) const {
         if (!key) { log::warn("Dynamic Deafen: no valid hotkey"); return false; }
         // Pause has an E1 scan sequence that ordinary scan-code injection cannot represent.
         // Try virtual-key-only injection, or the legacy keyboard API if selected.
         if (key == VK_PAUSE || key == VK_CANCEL) {
-            bool legacy = Mod::get()->getSettingValue<bool>("legacy-pause");
             bool addCtrl = key == VK_CANCEL && !(GetAsyncKeyState(VK_CONTROL) & 0x8000);
             auto send = [&](WORD vk, DWORD flags) {
                 if (legacy) { keybd_event(static_cast<BYTE>(vk), 0, flags, 0); return true; }
@@ -93,11 +96,59 @@ struct Hotkey {
         return true;
     }
 };
+// One persistent FIFO worker, never touching game objects or settings.
+// Drain queued key presses before joining on shutdown.
+class HotkeyWorker {
+    struct Job { Hotkey key; bool legacy; bool test; bool desired; };
+    std::mutex mutex;
+    std::condition_variable cv;
+    std::deque<Job> queue;
+    bool stopping = false;
+    bool applied = false;
+    Hotkey appliedKey;
+    bool appliedLegacy = false;
+    std::thread worker;
+    void loop() {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+        for (;;) {
+            Job job;
+            {
+                std::unique_lock lock(mutex);
+                cv.wait(lock, [&]{ return stopping || !queue.empty(); });
+                if (queue.empty() && stopping) break;
+                job = queue.front(); queue.pop_front();
+            }
+            if (job.test) { job.key.tapNow(job.legacy); continue; }
+            if (job.desired == applied) continue;
+            if (job.desired) {
+                if (job.key.tapNow(job.legacy)) {
+                    applied = true; appliedKey = job.key; appliedLegacy = job.legacy;
+                }
+            } else if (appliedKey.tapNow(appliedLegacy)) applied = false;
+        }
+        if (applied) appliedKey.tapNow(appliedLegacy);
+    }
+public:
+    HotkeyWorker() : worker([this]{ loop(); }) {}
+    ~HotkeyWorker() {
+        { std::lock_guard lock(mutex); stopping = true; }
+        cv.notify_one();
+        if (worker.joinable()) worker.join();
+    }
+    void submit(Hotkey key, bool legacy, bool desired, bool test = false) {
+        { std::lock_guard lock(mutex); queue.push_back({key, legacy, test, desired}); }
+        cv.notify_one();
+    }
+};
+HotkeyWorker& hotkeyWorker() { static HotkeyWorker worker; return worker; }
 }
 class $modify(DynamicDeafenLayer, PlayLayer) {
     struct Fields { RunState run; bool owned = false; bool pending = true; Hotkey key; };
     void releaseDeafen() {
-        if (m_fields->owned && m_fields->key.tap()) m_fields->owned = false;
+        if (m_fields->owned) {
+            hotkeyWorker().submit({}, false, false);
+            m_fields->owned = false;
+        }
     }
     void stopRun() {
         m_fields->run.stop(); m_fields->pending = false; releaseDeafen();
@@ -107,7 +158,7 @@ class $modify(DynamicDeafenLayer, PlayLayer) {
         m_fields->pending = true;
         if (Mod::get()->getSettingValue<bool>("test-hotkey")) {
             log::info("Dynamic Deafen: entry hotkey test");
-            Hotkey::current().tap();
+            hotkeyWorker().submit(Hotkey::current(), Mod::get()->getSettingValue<bool>("legacy-pause"), false, true);
         }
         return true;
     }
@@ -133,7 +184,10 @@ class $modify(DynamicDeafenLayer, PlayLayer) {
             log::info("Dynamic Deafen: threshold reached at {}",getCurrentPercent());
             m_fields->key = Hotkey::current();
             m_fields->run.stop();
-            if (m_fields->key.tap()) { m_fields->owned = true; m_fields->run.stop(); }
+            if (m_fields->key.key) {
+                hotkeyWorker().submit(m_fields->key, m->getSettingValue<bool>("legacy-pause"), true);
+                m_fields->owned = true;
+            }
         }
     }
     void destroyPlayer(PlayerObject* player, GameObject* object) {

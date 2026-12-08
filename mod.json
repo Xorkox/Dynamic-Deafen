@@ -5,7 +5,7 @@
   },
   "id": "mattouj.dynamic-autodeafen",
   "name": "Dynamic AutoDeafen",
-  "version": "v1.2.5",
+  "version": "v1.2.6",
   "developer": "Mattouj",
   "description": "Automatically deafen Discord after a relative StartPos run or a fixed normal-run threshold.",
   "settings": {
