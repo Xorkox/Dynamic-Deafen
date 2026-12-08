@@ -5,7 +5,7 @@
   },
   "id": "mattouj.dynamic-autodeafen",
   "name": "Dynamic AutoDeafen",
-  "version": "v1.1.0",
+  "version": "v1.2.0",
   "developer": "Mattouj",
   "description": "Automatically deafen Discord after a relative StartPos run or a fixed normal-run threshold.",
   "settings": {
@@ -35,9 +35,15 @@
     },
     "discord-hotkey": {
       "name": "Discord Deafen Keybind",
-      "description": "Choose the same keyboard shortcut as Discord. Only the first binding is used; mouse and controller are not supported.",
+      "description": "Press the same physical key as in Discord. Geode may display US QWERTY labels; the mod sends the physical key.",
       "type": "keybind",
       "default": "Ctrl+Shift+F10"
+    },
+    "force-pause": {
+      "name": "Force Pause / Break",
+      "type": "bool",
+      "default": false,
+      "description": "Only enable if your Discord shortcut uses the physical Pause/Break key and Geode misidentifies it."
     }
   }
 }
