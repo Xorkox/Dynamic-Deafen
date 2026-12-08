@@ -2,22 +2,39 @@
 #include <Geode/modify/PlayLayer.hpp>
 #include "RunState.hpp"
 #include <Windows.h>
+#include <Geode/utils/Keyboard.hpp>
 #include <vector>
 using namespace geode::prelude;
 namespace {
 struct Hotkey {
-    WORD key = VK_F10;
-    bool ctrl = true, shift = true, alt = false;
+    WORD key = 0;
+    bool ctrl = false, shift = false, alt = false, super = false; bool extended = false;
     static Hotkey current() {
-        auto m = Mod::get();
-        return {static_cast<WORD>(VK_F1 + m->getSettingValue<int64_t>("key") - 1), m->getSettingValue<bool>("ctrl"), m->getSettingValue<bool>("shift"), m->getSettingValue<bool>("alt")};
+        auto binds = Mod::get()->getSettingValue<std::vector<geode::Keybind>>("discord-hotkey");
+        if (binds.empty()) return {};
+        auto const& bind = binds.front();
+        int code = static_cast<int>(bind.key);
+        bool extended = false;
+        switch (bind.key) {
+            case cocos2d::KEY_ArrowUp: code = VK_UP; break;
+            case cocos2d::KEY_ArrowDown: code = VK_DOWN; break;
+            case cocos2d::KEY_ArrowLeft: code = VK_LEFT; break;
+            case cocos2d::KEY_ArrowRight: code = VK_RIGHT; break;
+            case cocos2d::KEY_NumEnter: code = VK_RETURN; extended = true; break;
+            default: break;
+        }
+        if (code <= 0 || code > 0xFE) return {};
+        extended = extended || (code >= VK_PRIOR && code <= VK_DOWN) || code == VK_INSERT || code == VK_DELETE || code == VK_DIVIDE || code == VK_RCONTROL || code == VK_RMENU;
+        auto mods = bind.modifiers.value;
+        return {static_cast<WORD>(code), bool(mods & geode::KeyboardModifier::Control), bool(mods & geode::KeyboardModifier::Shift), bool(mods & geode::KeyboardModifier::Alt), bool(mods & geode::KeyboardModifier::Super), extended};
     }
     bool tap() const {
+        if (!key) return false;
         std::vector<INPUT> events;
         std::vector<WORD> modifiers;
-        auto append = [&](WORD k, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = k; e.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0; events.push_back(e); };
+        auto append = [&](WORD k, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = k; e.ki.dwFlags = (up ? KEYEVENTF_KEYUP : 0) | (((k == key && extended) || k == VK_LWIN || k == VK_RWIN) ? KEYEVENTF_EXTENDEDKEY : 0); events.push_back(e); };
         auto mod = [&](WORD k, bool enabled) { if (enabled && !(GetAsyncKeyState(k) & 0x8000)) { modifiers.push_back(k); append(k,false); } };
-        mod(VK_CONTROL,ctrl); mod(VK_SHIFT,shift); mod(VK_MENU,alt);
+        mod(VK_CONTROL,ctrl); mod(VK_SHIFT,shift); mod(VK_MENU,alt); mod(VK_LWIN,super);
         append(key,false); append(key,true);
         for (auto it=modifiers.rbegin();it!=modifiers.rend();++it) append(*it,true);
         auto sent = SendInput(static_cast<UINT>(events.size()),events.data(),sizeof(INPUT));
@@ -35,7 +52,7 @@ class $modify(DynamicDeafenLayer, PlayLayer) {
         m_fields->run.stop(); m_fields->pending = false; releaseDeafen();
     }
     bool init(GJGameLevel* level, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, dontCreateObjects)) return false;
+        if (!PlayLayer::init(level,dontCreateObjects)) return false;
         m_fields->pending = true;
         return true;
     }
