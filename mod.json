@@ -5,7 +5,7 @@
   },
   "id": "mattouj.dynamic-autodeafen",
   "name": "Dynamic AutoDeafen",
-  "version": "v1.2.4",
+  "version": "v1.2.5",
   "developer": "Mattouj",
   "description": "Automatically deafen Discord after a relative StartPos run or a fixed normal-run threshold.",
   "settings": {
@@ -56,6 +56,12 @@
       "type": "bool",
       "default": false,
       "description": "Send Windows Break (VK_CANCEL) directly instead of Pause or the captured keybind. Enable only if Discord uses Break."
+    },
+    "legacy-pause": {
+      "name": "Legacy Pause / Break injection",
+      "description": "Alternative Windows keyboard API for Pause/Break only. Try if the standard method fails.",
+      "type": "bool",
+      "default": false
     }
   }
 }

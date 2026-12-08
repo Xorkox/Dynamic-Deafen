@@ -57,6 +57,28 @@ struct Hotkey {
     }
     bool tap() const {
         if (!key) { log::warn("Dynamic Deafen: no valid hotkey"); return false; }
+        // Pause has an E1 scan sequence that ordinary scan-code injection cannot represent.
+        // Try virtual-key-only injection, or the legacy keyboard API if selected.
+        if (key == VK_PAUSE || key == VK_CANCEL) {
+            bool legacy = Mod::get()->getSettingValue<bool>("legacy-pause");
+            bool addCtrl = key == VK_CANCEL && !(GetAsyncKeyState(VK_CONTROL) & 0x8000);
+            auto send = [&](WORD vk, DWORD flags) {
+                if (legacy) { keybd_event(static_cast<BYTE>(vk), 0, flags, 0); return true; }
+                INPUT input{}; input.type = INPUT_KEYBOARD; input.ki.wVk = vk; input.ki.dwFlags = flags;
+                auto count = SendInput(1, &input, sizeof(input));
+                if (!count) log::warn("Pause/Break injection failed: {}", GetLastError());
+                return count == 1;
+            };
+            if (addCtrl && !send(VK_LCONTROL, 0)) return false;
+            DWORD flags = key == VK_CANCEL ? KEYEVENTF_EXTENDEDKEY : 0;
+            bool down = send(key, flags);
+            // Give Discord time to observe the special key before releasing it.
+            if (down) Sleep(15);
+            bool up = send(key, flags | KEYEVENTF_KEYUP);
+            bool released = !addCtrl || send(VK_LCONTROL, KEYEVENTF_KEYUP);
+            log::info("Pause/Break test: VK={} legacy={} down={} up={}", key, legacy, down, up);
+            return down && up && released;
+        }
         std::vector<INPUT> events;
         std::vector<WORD> modifiers;
         auto append = [&](WORD k, bool up) { INPUT e{}; e.type = INPUT_KEYBOARD; e.ki.wVk = k; if (k == VK_PAUSE) e.ki.wScan = 0x45; if (k == VK_CANCEL) e.ki.wScan = 0x46; e.ki.dwFlags = (up ? KEYEVENTF_KEYUP : 0) | (((k == key && extended) || k == VK_LWIN || k == VK_RWIN) ? KEYEVENTF_EXTENDEDKEY : 0); if (k == key && scan) { e.ki.wVk = 0; e.ki.wScan = scan; e.ki.dwFlags |= KEYEVENTF_SCANCODE; } events.push_back(e); };
